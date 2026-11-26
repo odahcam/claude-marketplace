@@ -1,0 +1,8 @@
+{
+  "name": "herdr",
+  "description": "Skills para trabalhar no herdr: hc (terminais e agentes) e herdr-app (a janela), carregando o manual de cada binário.",
+  "version": "1.0.1",
+  "author": {
+    "name": "odahcam"
+  }
+}

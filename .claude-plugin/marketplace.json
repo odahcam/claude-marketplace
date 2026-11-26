@@ -1,0 +1,29 @@
+{
+  "name": "odahcam",
+  "owner": {
+    "name": "odahcam"
+  },
+  "metadata": {
+    "description": "Plugins do odahcam para o Claude Code."
+  },
+  "plugins": [
+    {
+      "name": "herdr",
+      "source": "./plugins/herdr",
+      "description": "Skills para trabalhar no herdr: hc (terminais e agentes) e herdr-app (a janela).",
+      "version": "1.0.1"
+    },
+    {
+      "name": "agents",
+      "source": "./plugins/agents",
+      "description": "Agents e as skills que os lançam como agents de fato no herdr. Hoje: red-team (revisor de segurança de design e código).",
+      "version": "1.3.1"
+    },
+    {
+      "name": "dev",
+      "source": "./plugins/dev",
+      "description": "Skills de fluxo de desenvolvimento: destilar (propõe transformar o aprendizado da sessão em hooks, lint, CI, skills e instruções), export-session e import-session (levar uma sessão para outra conta e retomá-la), tasklist (checklist durável por sessão, reinjetado por um hook SessionStart).",
+      "version": "1.3.0"
+    }
+  ]
+}
