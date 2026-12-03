@@ -11,7 +11,7 @@
       "name": "herdr",
       "source": "./plugins/herdr",
       "description": "Skills para trabalhar no herdr: hc (terminais e agentes) e herdr-app (a janela), move-session (reabrir uma sessão do Claude Code em outra pasta).",
-      "version": "1.1.0"
+      "version": "1.1.1"
     },
     {
       "name": "agents",
