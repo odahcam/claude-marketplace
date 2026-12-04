@@ -25,6 +25,8 @@ Uma regra positiva: "quando X, faça Y". Se não cabe nessa forma, não é candi
 
 Fora: correção pontual, regra de negócio de uma feature, gosto, caminho tentado e abandonado, padrão visto uma vez ("pode repetir" não é recorrência).
 
+Achado que não é regra (o que uma investigação descobriu, a hipótese descartada e o motivo, o dado medido, o histórico que teria mudado o caminho) não é candidato daqui e não vai para memória: quando a sessão deixou achados assim, sugira rodar a skill `documentar`, que os leva para a documentação do repo.
+
 **Proveniência:** o item registra só o que saiu do chat ou do código. Convenção conta só se o usuário disse ou concordou. Não proponha nome de classe, campo, padrão ou design que ainda não foi decidido. Na dúvida sobre o que o usuário quis, pergunte antes de propor.
 
 ## Destino
