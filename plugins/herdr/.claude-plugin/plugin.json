@@ -1,7 +1,7 @@
 {
   "name": "herdr",
   "description": "Skills para trabalhar no herdr: hc (terminais e agentes) e herdr-app (a janela), carregando o manual de cada binário, e move-session (reabrir uma sessão do Claude Code em outra pasta).",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "author": {
     "name": "odahcam"
   }

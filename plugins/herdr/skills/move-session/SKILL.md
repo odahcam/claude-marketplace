@@ -22,13 +22,9 @@ replaced by `-`. Reopening elsewhere means copying the session to the target fol
      The last argument is the first message of the reopened session: what it does next, with absolute paths.
      Stop working here after it opens; the new session ends this one (below).
    - **Another session, in its own pane** (`<t>`):
-     1. End its Claude: `hc keys <t> ctrl+c` twice, in two calls. `hc get <t>` shows the shell in `foreground`.
-     2. Type the command through the clipboard: `hc send` wraps text from an agent in `<hc from=…>` tags (the
-        shell fails to parse it; Claude gets `/exit` as a plain message), and `hc keys` has no `_` or `&`.
-        Save `pbpaste`, `pbcopy` the command (`cd <target>; CLAUDE_CONFIG_DIR=<config> claude --resume <id>`),
-        `herdr-app do agent.focus --terminal <t>`, `herdr-app do terminal.paste`, restore the clipboard, focus your
-        own terminal back, `hc keys <t> enter`.
+     Typing into it follows "Typing into another session" in the hc skill.
+     1. End its Claude. `hc get <t>` shows the shell in `foreground`.
+     2. Type `cd <target>; CLAUDE_CONFIG_DIR=<config> claude --resume <id>` through the clipboard and submit it.
      3. A new folder brings Claude's trust dialog; `hc read <t>` shows it. Answer it as the user decided.
-4. End the source session: `hc keys <t> ctrl+c` twice, then `hc keep <t> --off` and `hc kill <t>` to close its
-   terminal.
+4. End the source session (as in the hc skill), then `hc keep <t> --off` and `hc kill <t>` to close its terminal.
 5. Check: `hc get <t>` shows `claude --resume <id>` in the target folder and the session idle.
