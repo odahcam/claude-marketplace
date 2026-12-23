@@ -25,6 +25,8 @@ Uma regra positiva: "quando X, faça Y". Se não cabe nessa forma, não é candi
 
 Fora: correção pontual, regra de negócio de uma feature, gosto, caminho tentado e abandonado, padrão visto uma vez ("pode repetir" não é recorrência).
 
+**Atrito é sintoma, não pedido de ferramenta.** Antes de propor algo que automatiza um passo feito à mão, pergunte se ele só existiu porque alguém saiu do caminho simples. Se saiu, a proposta é a regra que leva de volta ao caminho simples, não um comando novo para aguentar o desvio. Toda proposta diz qual é o caminho mais simples e por que ele não serve; sem isso, ela não vai ao usuário. Vira processo só o que funciona e é bom, nunca a gambiarra que deixa mais trabalho quando havia um jeito fácil. Exemplo: tirar do quadro, à mão, branches de teste que uma release já continha não pede um comando de tirar; pede a regra de que a development se monta da main só com o que se quer testar.
+
 Achado que não é regra (o que uma investigação descobriu, a hipótese descartada e o motivo, o dado medido, o histórico que teria mudado o caminho) não é candidato daqui e não vai para memória: quando a sessão deixou achados assim, sugira rodar a skill `documentar`, que os leva para a documentação do repo.
 
 **Proveniência:** o item registra só o que saiu do chat ou do código. Convenção conta só se o usuário disse ou concordou. Não proponha nome de classe, campo, padrão ou design que ainda não foi decidido. Na dúvida sobre o que o usuário quis, pergunte antes de propor.
@@ -59,8 +61,8 @@ Prefira editar arquivo existente a criar um novo.
 Teto de ~15 linhas. Uma linha por item, sem prosa de justificativa:
 ```
 6 commits + sessão. 2 candidatos:
-1. Ler config por readConfigSection, nunca a tabela crua → skill data-access, "Lendo configuração" · recorrência (3 lugares) + não óbvio · a1b2c3d, d4e5f6a
-2. CI falha em migration sem down → script de validação + job de CI (substitui linha do CLAUDE.md) · convenção, verificável · discussão do rollback
+1. Ler config por readConfigSection, nunca a tabela crua → skill data-access, "Lendo configuração" · recorrência (3 lugares) + não óbvio · caminho simples: ler a tabela, que quebra no cache · a1b2c3d, d4e5f6a
+2. CI falha em migration sem down → script de validação + job de CI (substitui linha do CLAUDE.md) · convenção, verificável · caminho simples: revisar à mão, que já deixou passar duas · discussão do rollback
 Aprova, rejeita ou ajusta cada um?
 ```
 Depois de aplicar, uma linha por item: aplicado (`<arquivo>`, o que mudou), rejeitado (motivo do usuário) ou adiado.
