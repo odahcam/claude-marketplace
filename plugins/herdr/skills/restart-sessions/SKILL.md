@@ -1,34 +1,36 @@
 ---
 name: restart-sessions
-description: Move open Claude Code sessions to the installed version with /restart, keeping the conversation - disconnect Remote Control, restart, make sure Remote Control is back on - here or on other machines, waiting for busy sessions. Use when asked to "restart the sessions", "atualiza as sessões", "reinicia as sessões pra atualizar", when sessions show "Update installed · Restart to update", or when /restart says "Can't restart while Remote Control is connected".
+description: Move open Claude Code sessions to the installed version, or reload them, keeping the conversation and the same session on claude.ai, with nobody at the computer - quits each one when it is free and resumes it in the same terminal. Use when asked to "restart the sessions", "atualiza as sessões", "reinicia as sessões", when sessions show "Update installed · Restart to update", when new rules or plugins only reach a session after a restart, or when /restart says "Can't restart while Remote Control is connected".
 ---
 
 # restart-sessions
 
-`/restart` is refused while Remote Control is connected, so the order is: disconnect, `/restart`, reconnect. The
-script does it by key, one terminal per thread, and prints one line per session.
+Quitting with `/exit` and opening with `claude --resume <id>` brings a session back to the same entry on claude.ai.
+Disconnecting Remote Control, which `/restart` asks for, archives that entry, and the next connection makes another
+with the same name: never do it to restart a session.
 
 ```sh
-S="${CLAUDE_SKILL_DIR}/scripts/restart_sessions.py"
-python3 "$S"                     # only lists: state, update pending or not
-python3 "$S" --run t4y t56       # restarts these
-python3 "$S" --run --wait t63    # same, waiting for the busy ones to be free
-python3 "$S" --run --machine ''  # every session on this machine with an update pending
+S="${CLAUDE_SKILL_DIR}/scripts/restart_sessions.py"   # python3, or python on Windows
+python3 "$S"                    # only lists: version, free or why not
+python3 "$S" --run --wait       # every outdated one, coming back to the busy ones
+python3 "$S" --run t4y "name"   # only these, by terminal, name or session id
+python3 "$S" --run --wait --reload   # also those already on the installed version
 ```
 
-1. List first. Take only the machines and sessions the user asked for; `--machine <name>` filters (`''` = this one).
-2. `--run` without `--wait` skips what isn't free. With `--wait` it has no deadline and may take hours: run it in the
-   background.
-3. A session is free when it is at an empty prompt with no turn, background shell, monitor or agent of its own.
-   A monitor or shell would die with the restart, so never force a busy session, not even after a long wait.
-   A draft in the prompt also makes the script leave the session alone.
-4. Results that need something else:
-   - `too-old`: that version has no `/restart`. End it and reopen it with the same command, folder and
-     `CLAUDE_CONFIG_DIR` ("Typing into another session" in the hc skill).
-   - `rc-off`: updated, but Remote Control didn't come back. If the screen asks for `/login`, that is the user's.
-   - `failed`: read the terminal with `hc read <t>` before trying again.
-5. The script never touches the terminal it runs in. Leave your own session for last: the user types
-   `/remote-control` > Disconnect and `/restart` in it, or another session runs the script on it.
+- It works on this computer's hc terminals and on this session's account (`--account <folder>` or `all` for others).
+  Another computer runs it itself. It never installs a version.
+- Run from a session, it goes on in a terminal of its own and leaves that session for last. Finish the turn: a message
+  comes when it ends. Then read the report it names and tell the person.
+- Run from outside an hc terminal (Claude Desktop), it needs `--account <folder>` when the computer has more than one,
+  and stays in the foreground: with `--wait`, put it in the background.
+- A session is quit only when idle for a minute, with an empty prompt and no dialog, background shell, monitor or agent.
+  `--wait` comes back to the others for up to 12 h (`--hours`). Never quit a busy one by hand to finish sooner.
+- One at a time. After each, it checks the version and that claude.ai has the same entry, and stops at the first that
+  goes wrong, leaving the rest open and untouched.
 
-If another session is already doing this, agree on who does which terminals: two scripts typing into the same prompt
-mix their keys.
+Results that need something:
+
+- `needs-login`: that account's sign-in ended, and only the person can sign in (`/login`). Nothing was quit.
+- `FAILED`: read the terminal with `hc read <t>`. `CLOSED` comes with the command that opens the session: run it in a
+  terminal, then run the script again for the ones `not-started`.
+- `skipped`: the reason is beside it. A session outside hc (Claude Desktop) updates with its app.

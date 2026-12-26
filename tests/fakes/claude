@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+"""Stands in for Claude Code in a real terminal: its notes, transcript, prompt, dialogs and claude.ai entry.
+$FAKE_DIR/play.json says how it behaves; $FAKE_DIR/installed is the version on disk."""
+import json
+import os
+import re
+import select
+import sys
+import termios
+import time
+import tty
+import uuid
+from pathlib import Path
+
+D = Path(os.environ["FAKE_DIR"])
+HOME = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+VERSION = (D / "installed").read_text().strip()
+args = sys.argv[1:]
+play = json.loads((D / "play.json").read_text())
+
+if args[:1] == ["--version"]:
+    sys.exit(print(VERSION, "(Claude Code)"))
+if args[:2] == ["auth", "status"]:
+    sys.exit(print(json.dumps(play.get("auth", {"loggedIn": True}))))
+
+
+def option(*names):
+    return next((args[i + 1] for i, a in enumerate(args[:-1]) if a in names), None)
+
+
+sid = option("--resume", "-r")
+first = not sid
+sid = sid or str(uuid.uuid4())
+slug = re.sub(r"[^A-Za-z0-9]", "-", os.getcwd())
+file = HOME / "projects" / slug / f"{sid}.jsonl"
+with open(D / "opened", "a") as f:
+    f.write(json.dumps({"id": sid, "args": args, "cwd": os.getcwd(), "config": os.environ.get("CLAUDE_CONFIG_DIR")}) + "\n")
+if not first and (not file.exists() or play.get("resume") == "fail"):
+    sys.exit(print(f"No conversation found with session ID: {sid}"))
+file.parent.mkdir(parents=True, exist_ok=True)
+(HOME / "sessions").mkdir(parents=True, exist_ok=True)
+saved = [json.loads(l) for l in file.read_text().splitlines()] if file.exists() else []
+last = lambda kind, key: next((d[key] for d in reversed(saved) if d["type"] == kind), None)
+
+
+def write(**d):
+    with open(file, "a") as f:
+        f.write(json.dumps(d) + "\n")
+
+
+name = option("-n", "--name") or last("title", "name") or "x"
+entry = last("bridge-session", "bridgeSessionId")
+on = play.get("rc", "same") != "off" or first and play.get("rc_first", True)
+if first:
+    write(type="title", name=name)
+    write(type="user", cwd=os.getcwd())
+    write(type="assistant", effort=option("--effort") or "medium")
+if on and (not entry or not first and play.get("rc") == "new"):
+    entry = "cse_01" + uuid.uuid4().hex[:22]
+if on:
+    write(type="bridge-session", bridgeSessionId=entry)
+note = HOME / "sessions" / f"{os.getpid()}.json"
+W = "─" * 40
+text, dialog, at, above, status = "", None, 0, ["● ok"], play.get("status", "idle") if first else "idle"
+ghost = play.get("ghost", "") if first else ""
+RESUME = ["Resume from summary (instant, recommended)", "Resume full session as-is", "Don't ask again"]
+PANEL = ["Disconnect this session", "Show QR code", "Continue"]
+if not first and play.get("dialog"):
+    dialog, at = "resume", 0
+
+
+def draw():
+    global seen
+    st = "waiting" if dialog else status
+    if st != seen:
+        note.write_text(json.dumps(dict(pid=os.getpid(), sessionId=sid, cwd=os.getcwd(), version=VERSION, kind="interactive",
+                        name=name, nameSource="user", status=st, statusUpdatedAt=int(time.time() * 1000))))
+        seen = st
+    out = list(above)
+    if dialog:
+        head = {"resume": "Resume this conversation?", "panel": f"  available at\n  https://claude.ai/co\n  de/session_{(entry or '')[4:]}.",
+                "bg": "  Background work is running"}[dialog]
+        out += ["▔" * 40, *head.split("\n")] + [("  ❯ " if i == at else "    ") + x for i, x in enumerate(items())]
+    else:
+        if text == "/remote-control":
+            out += ["  ❯ …ote-control  Disconnect", "                 Remote Control"] if on else ["  ❯ /remote-control  Connect", "                 this session"]
+        out += [W, "❯ " + (text or ghost), W, "  auto mode on" + (play.get("footer", "") if first else "")]
+    sys.stdout.write("\x1b[2J\x1b[H" + "\r\n".join(out))
+    sys.stdout.flush()
+
+
+def items():
+    return {"resume": RESUME, "panel": PANEL, "bg": ["1. Exit and stop tasks", "2. Stay"]}[dialog]
+
+
+seen = None
+raw = termios.tcgetattr(0)
+tty.setraw(0)
+try:
+    draw()
+    while True:
+        if not select.select([0], [], [], 0.05)[0]:
+            continue
+        data = os.read(0, 4096).decode(errors="ignore").replace("\x1b[200~", "").replace("\x1b[201~", "")
+        for k in re.findall(r"\x1b\[[AB]|.", data, re.S):
+            if dialog:
+                if k in ("\x1b[A", "\x1b[B"):
+                    at = max(0, min(len(items()) - 1, at + (1 if k == "\x1b[B" else -1)))
+                elif k == "\x1b":
+                    dialog = None
+                elif k == "\r":
+                    write(type="chose", what=items()[at])
+                    if dialog == "bg":
+                        sys.exit()
+                    if dialog == "panel" and at == 0:
+                        on = False
+                    dialog = None
+            elif k == "\r":
+                cmd, text = text, ""
+                if cmd == "/exit":
+                    if play.get("exit") == "bg" and first:
+                        dialog, at = "bg", 0
+                    elif play.get("exit") != "hang":
+                        sys.exit()
+                elif cmd == "/remote-control" and on:
+                    dialog, at = "panel", 2
+                elif cmd:
+                    above.append("❯ " + cmd)
+                    write(type="user", said=cmd)
+            elif k == "\x7f":
+                text = text[:-1]
+            elif k == "\x15":
+                text = ""
+            elif k >= " ":
+                text += k
+        draw()
+finally:
+    termios.tcsetattr(0, termios.TCSADRAIN, raw)
+    note.unlink()
+    print("\x1b[2J\x1b[H")

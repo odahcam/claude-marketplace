@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Stands in for hc over tmux (socket $FAKE_TMUX): real terminals and real processes, with hc's commands and answers."""
+import json
+import os
+import subprocess
+import sys
+
+NAMED = {"enter": "Enter", "esc": "Escape", "up": "Up", "down": "Down", "space": "Space", "backspace": "BSpace",
+         "ctrl+u": "C-u", "ctrl+c": "C-c"}
+
+
+def tmux(*a, text=None):
+    p = subprocess.run(["tmux", "-L", os.environ["FAKE_TMUX"], *a], capture_output=True, text=True, input=text)
+    if p.returncode:
+        sys.exit(p.stderr)
+    return p.stdout
+
+
+def argv_of(pid):
+    try:
+        words = open(f"/proc/{pid}/cmdline", encoding="utf-8").read().split("\0")[:-1]
+    except OSError:
+        words = subprocess.run(["ps", "-ww", "-o", "command=", "-p", str(pid)], capture_output=True, text=True).stdout.split()
+    return words[1:] if len(words) > 1 and words[1].endswith("/claude") else words  # the fake claude's interpreter
+
+
+def view(t):
+    pid, dead, argv, labels = tmux("display-message", "-p", "-t", t, "#{pane_pid}\t#{pane_dead}\t#{@argv}\t#{@labels}").rstrip("\n").split("\t")
+    front = subprocess.run(["ps", "-o", "tpgid=", "-p", pid], capture_output=True, text=True).stdout.strip()
+    return {"address": t, "pid": int(pid), "state": "finished" if dead == "1" else "live", "argv": json.loads(argv or "[]"),
+            "labels": json.loads(labels or "{}"), "status": None,
+            "foreground": {"pid": int(front or 0), "argv": argv_of(front or 0)}}
+
+
+def start(cwd, argv, labels="{}"):
+    n = int(tmux("show-options", "-gqv", "@last").strip() or 0) + 1  # an address isn't used twice
+    tmux("set-option", "-g", "@last", str(n))
+    t = f"t{n}"
+    tmux("new-session", "-d", "-s", t, "-x", os.environ.get("FAKE_COLS", "100"), "-y", "40", "-c", cwd,
+         "-e", f"HC_TERMINAL_ID={t}", *argv)
+    tmux("set-option", "-p", "-t", t, "@argv", json.dumps(argv))
+    tmux("set-option", "-p", "-t", t, "@labels", labels)
+    print(json.dumps({"address": t}))
+
+
+def main(cmd, args):
+    if os.environ.get("FAKE_LOG"):
+        with open(os.environ["FAKE_LOG"], "a", encoding="utf-8") as f:
+            f.write(json.dumps([cmd, *args]) + "\n")
+    if cmd == "ls":
+        print(json.dumps({"terminals": [{"address": t, "state": view(t)["state"]} for t in tmux("list-sessions", "-F", "#{session_name}").split()]
+                          + [{"address": "other/t1", "state": "live"}]}))
+    elif cmd == "get":
+        print(json.dumps(view(args[0])))
+    elif cmd == "read":
+        print(tmux("capture-pane", "-p", "-t", args[0], "-S", "-200").rstrip("\n"))
+    elif cmd == "keys":
+        for k in args[1:]:
+            if k in NAMED:
+                tmux("send-keys", "-t", args[0], NAMED[k])
+            elif len(k) == 1 and k not in " _&:":
+                tmux("send-keys", "-t", args[0], "-l", k)
+            else:
+                sys.exit(f"unknown key {k!r}")
+    elif cmd == "send":
+        text = args[1]
+        if os.environ.get("HC_TERMINAL_ID"):
+            text = f'<hc from="{os.environ["HC_TERMINAL_ID"]}">{text}</hc>'
+        tmux("load-buffer", "-", text=text)
+        tmux("paste-buffer", "-p", "-t", args[0])
+        tmux("send-keys", "-t", args[0], "Enter")
+        print(json.dumps({"started": True}))
+    elif cmd == "run":
+        i = args.index("--")
+        start(args[args.index("--cwd") + 1], args[i + 1:])
+    else:
+        sys.exit(f"fake hc: {cmd}?")
+
+
+def hiccup(cmd, args):
+    """$FAKE_DIR/hiccup holds the words of a call that is done, but answers with an error, once."""
+    f = os.path.join(os.environ.get("FAKE_DIR", ""), "hiccup")
+    if os.path.exists(f) and all(w in [cmd, *args] for w in open(f).read().split()):
+        os.unlink(f)
+        sys.exit("timed out")
+
+
+if __name__ == "__main__" and os.path.basename(sys.argv[0]) == "herdr-app":
+    a = sys.argv[1:]
+    if os.environ.get("FAKE_NO_WINDOW") or a[:2] != ["do", "tab.new"]:
+        sys.exit('{"error":"no window"}')
+    start(a[a.index("--folder") + 1], json.loads(a[a.index("--argv") + 1]), json.dumps({"herdr.space": a[a.index("--space") + 1]}))
+elif __name__ == "__main__":
+    main(sys.argv[1], sys.argv[2:])
+    hiccup(sys.argv[1], sys.argv[2:])
